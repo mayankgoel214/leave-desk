@@ -4,6 +4,8 @@ Time-off requests and approvals for a small business. An employee asks for days 
 
 I built it as a focused, end-to-end slice of the kind of HR workflow a PEO runs for thousands of small businesses every day. It exercises the whole stack: a **Next.js + React** front end, a **GraphQL API in TypeScript on Node.js**, **PostgreSQL** with versioned migrations, a **background worker** on a Postgres-backed queue, and **Jest + React Testing Library** tests running in CI.
 
+**Live demo: https://leave-desk-six.vercel.app** · use the *Viewing as* menu to switch between employee, manager and owner.
+
 > It's an original demo with a made-up company ("Brightside Studio"). It isn't affiliated with any HR provider.
 
 | Employee: live preview while booking | Manager: approval queue, inbox, live job queue |
