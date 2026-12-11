@@ -13,7 +13,8 @@
     "db:setup": "npm run db:migrate && npm run db:seed",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
-    "test:unit": "jest --selectProjects unit components"
+    "test:unit": "jest --selectProjects unit components",
+    "vercel-build": "tsx scripts/deploy-db.ts && next build"
   },
   "license": "ISC",
   "dependencies": {
