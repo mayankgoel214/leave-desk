@@ -52,7 +52,7 @@ export function RequestForm({ balances, holidays, hoursPerDay, today, onSubmit }
     setServerError(null);
     try {
       await onSubmit({ leaveType: form.leaveType, startDate: form.startDate, endDate: form.endDate, reason: form.reason.trim() || undefined });
-      setSuccess(`Request sent for ${evaluation.hours}h of ${label(form.leaveType)}. Your manager has been notified.`);
+      setSuccess(`Request submitted: ${evaluation.hours}h of ${label(form.leaveType)}, pending approval.`);
       setForm(EMPTY);
       setTouched(false);
     } catch (err) {
@@ -63,9 +63,9 @@ export function RequestForm({ balances, holidays, hoursPerDay, today, onSubmit }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" aria-label="Request time off" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-3" aria-label="Request time off" noValidate>
       <fieldset>
-        <legend className="field-label">Type</legend>
+        <legend className="field-label">Plan</legend>
         <div className="mt-1 grid grid-cols-2 gap-2">
           {(["VACATION", "SICK"] as const).map((t) => (
             <label key={t} className={`choice ${form.leaveType === t ? "choice-on" : ""}`}>
@@ -88,30 +88,30 @@ export function RequestForm({ balances, holidays, hoursPerDay, today, onSubmit }
       </div>
 
       <label className="block">
-        <span className="field-label">Note for your manager (optional)</span>
-        <input type="text" className="input" maxLength={500} value={form.reason} onChange={(e) => update("reason", e.target.value)} placeholder="e.g. Family trip" />
+        <span className="field-label">Comment for your manager (optional)</span>
+        <input type="text" className="input" maxLength={500} value={form.reason} onChange={(e) => update("reason", e.target.value)} />
       </label>
 
       {hasDates && evaluation.days.length > 0 && (
-        <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="preview" aria-live="polite">
+        <div className="border-l-[3px] border-brand bg-[#f1f6fb] px-3 py-2 text-[13px] text-ink" data-testid="preview" aria-live="polite">
           <strong>{evaluation.days.length} business {evaluation.days.length === 1 ? "day" : "days"}</strong> · {evaluation.hours}h ·{" "}
           {evaluation.remainingAfter >= 0 ? `${evaluation.remainingAfter}h left after this` : `${Math.abs(evaluation.remainingAfter)}h short`}
-          <span className="block text-xs text-slate-500">Weekends and company holidays are not counted.</span>
+          <span className="block text-xs text-muted">Weekends and company holidays are excluded.</span>
         </div>
       )}
 
       {showErrors && (
-        <ul role="alert" className="space-y-1 text-sm text-rose-700">
+        <ul role="alert" className="space-y-1 text-[13px] font-bold text-[#b3261e]">
           {evaluation.errors.map((msg) => (
             <li key={msg}>{msg}</li>
           ))}
         </ul>
       )}
-      {serverError && <p role="alert" className="text-sm text-rose-700">{serverError}</p>}
-      {success && <p role="status" className="text-sm text-emerald-700">{success}</p>}
+      {serverError && <p role="alert" className="text-[13px] font-bold text-[#b3261e]">{serverError}</p>}
+      {success && <p role="status" className="text-[13px] font-bold text-[#1c7a3e]">{success}</p>}
 
       <button type="submit" className="btn-primary w-full" disabled={submitting || !hasDates || evaluation.errors.length > 0}>
-        {submitting ? "Sending…" : "Send request"}
+        {submitting ? "Submitting…" : "Submit request"}
       </button>
     </form>
   );

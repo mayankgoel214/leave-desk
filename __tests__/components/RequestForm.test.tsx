@@ -13,7 +13,7 @@ function setup(onSubmit = jest.fn().mockResolvedValue(undefined)) {
   render(<RequestForm balances={balances} holidays={["2026-12-24", "2026-12-25"]} hoursPerDay={8} today="2026-12-11" onSubmit={onSubmit} />);
   const start = screen.getByLabelText("First day off");
   const end = screen.getByLabelText("Last day off");
-  const submit = screen.getByRole("button", { name: "Send request" });
+  const submit = screen.getByRole("button", { name: "Submit request" });
   return { user, start, end, submit, onSubmit };
 }
 
@@ -52,11 +52,11 @@ describe("RequestForm", () => {
     await user.type(start, "2026-12-14");
     await user.clear(end);
     await user.type(end, "2026-12-15");
-    await user.type(screen.getByLabelText(/note for your manager/i), "Dentist and errands");
+    await user.type(screen.getByLabelText(/comment for your manager/i), "Dentist and errands");
     await user.click(submit);
 
     expect(onSubmit).toHaveBeenCalledWith({ leaveType: "VACATION", startDate: "2026-12-14", endDate: "2026-12-15", reason: "Dentist and errands" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Request sent for 16h of vacation");
+    expect(await screen.findByRole("status")).toHaveTextContent("Request submitted: 16h of vacation, pending approval.");
     expect(start).toHaveValue("");
   });
 

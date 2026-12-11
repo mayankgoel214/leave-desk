@@ -1,92 +1,133 @@
 "use client";
 
-import { useState } from "react";
-import { label } from "@/lib/pto";
+import { useState, type ReactNode } from "react";
 import type { Balance, Job, Notification, TimeOffRequest } from "@/lib/types";
 
-const STATUS_STYLE: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-800",
-  APPROVED: "bg-emerald-100 text-emerald-800",
-  DENIED: "bg-rose-100 text-rose-800",
-  CANCELLED: "bg-slate-100 text-slate-600",
-  queued: "bg-amber-100 text-amber-800",
-  done: "bg-emerald-100 text-emerald-800",
-  failed: "bg-rose-100 text-rose-800",
+const STATUS: Record<string, { label: string; color: string }> = {
+  PENDING: { label: "Pending approval", color: "text-[#9a5b00]" },
+  APPROVED: { label: "Approved", color: "text-[#1c7a3e]" },
+  DENIED: { label: "Declined", color: "text-[#b3261e]" },
+  CANCELLED: { label: "Withdrawn", color: "text-muted" },
+  queued: { label: "Queued", color: "text-[#9a5b00]" },
+  done: { label: "Completed", color: "text-[#1c7a3e]" },
+  failed: { label: "Failed", color: "text-[#b3261e]" },
 };
 
-export function StatusPill({ status }: { status: string }) {
-  return <span className={`pill ${STATUS_STYLE[status] ?? ""}`}>{status.toLowerCase()}</span>;
+const PLAN: Record<string, string> = { VACATION: "Vacation", SICK: "Sick Leave" };
+
+export function Status({ status }: { status: string }) {
+  const s = STATUS[status] ?? { label: status, color: "text-muted" };
+  return <span className={`status ${s.color}`}>{s.label}</span>;
+}
+
+export function Panel({ title, count, aside, children }: { title: string; count?: number; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2 className="panel-title">
+          {title}
+          {count ? <span className="ml-2 rounded-sm bg-accent px-1.5 py-0.5 text-[11px] text-white">{count}</span> : null}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const hrs = (n: number) => n.toFixed(2);
+
+export function formatDate(d: string) {
+  return new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric", timeZone: "UTC" });
 }
 
 export function formatRange(start: string, end: string) {
-  const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" });
-  return start === end ? fmt(start) : `${fmt(start)} – ${fmt(end)}`;
+  return start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`;
 }
 
-export function BalanceCards({ balances, hoursPerDay }: { balances: Balance[]; hoursPerDay: number }) {
+export function BalanceTable({ balances, hoursPerDay }: { balances: Balance[]; hoursPerDay: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {balances.map((b) => (
-        <div key={b.leaveType} className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label(b.leaveType)}</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900">
-            {b.available}h <span className="text-sm font-normal text-slate-500">available</span>
-          </p>
-          <p className="text-xs text-slate-500">
-            ≈ {Math.floor(b.available / hoursPerDay)} days{b.pending > 0 ? ` · ${b.pending}h pending approval` : ""}
-          </p>
-        </div>
-      ))}
-    </div>
+    <table className="data">
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th className="num">Balance (hrs)</th>
+          <th className="num">Pending approval (hrs)</th>
+          <th className="num">Available (hrs)</th>
+          <th className="num">Available (days)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {balances.map((b) => (
+          <tr key={b.leaveType}>
+            <td className="font-bold">{PLAN[b.leaveType]}</td>
+            <td className="num">{hrs(b.booked)}</td>
+            <td className="num">{hrs(b.pending)}</td>
+            <td className="num font-bold">{hrs(b.available)}</td>
+            <td className="num">{(b.available / hoursPerDay).toFixed(1)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 export function MyRequests({ requests, today, onCancel }: { requests: TimeOffRequest[]; today: string; onCancel: (id: string) => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
-  if (!requests.length) return <p className="empty">No requests yet.</p>;
+  if (!requests.length) return <p className="empty">No time off requests on file.</p>;
   return (
-    <ul className="divide-y divide-slate-100">
-      {requests.map((r) => {
-        const cancellable = r.status === "PENDING" || (r.status === "APPROVED" && r.startDate > today);
-        return (
-          <li key={r.id} className="flex items-start justify-between gap-3 py-3">
-            <div>
-              <p className="text-sm font-medium text-slate-900">
-                {formatRange(r.startDate, r.endDate)} <span className="font-normal text-slate-500">· {r.hours}h {label(r.leaveType)}</span>
-              </p>
-              {r.decidedBy && (
-                <p className="text-xs text-slate-500">
-                  {r.status === "APPROVED" ? "Approved" : "Declined"} by {r.decidedBy.name}
-                  {r.decisionNote ? `: "${r.decisionNote}"` : ""}
-                </p>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <StatusPill status={r.status} />
-              {cancellable && (
-                <button
-                  className="btn-link"
-                  disabled={busy === r.id}
-                  onClick={async () => {
-                    setBusy(r.id);
-                    await onCancel(r.id).finally(() => setBusy(null));
-                  }}
-                >
-                  Withdraw
-                </button>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <table className="data">
+      <thead>
+        <tr>
+          <th>Dates</th>
+          <th>Plan</th>
+          <th className="num">Hours</th>
+          <th>Status</th>
+          <th>Reviewed by</th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {requests.map((r) => {
+          const cancellable = r.status === "PENDING" || (r.status === "APPROVED" && r.startDate > today);
+          return (
+            <tr key={r.id}>
+              <td className="whitespace-nowrap">{formatRange(r.startDate, r.endDate)}</td>
+              <td>{PLAN[r.leaveType]}</td>
+              <td className="num">{hrs(r.hours)}</td>
+              <td>
+                <Status status={r.status} />
+              </td>
+              <td>
+                {r.decidedBy?.name ?? "—"}
+                {r.decisionNote ? <span className="block text-xs text-muted">{r.decisionNote}</span> : null}
+              </td>
+              <td className="text-right">
+                {cancellable && (
+                  <button
+                    className="btn-link"
+                    disabled={busy === r.id}
+                    onClick={async () => {
+                      setBusy(r.id);
+                      await onCancel(r.id).finally(() => setBusy(null));
+                    }}
+                  >
+                    Withdraw
+                  </button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
 export function ApprovalQueue({ requests, onDecide }: { requests: TimeOffRequest[]; onDecide: (id: string, approve: boolean, note: string) => Promise<void> }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  if (!requests.length) return <p className="empty">You&apos;re all caught up. Nothing waiting on you.</p>;
+  if (!requests.length) return <p className="empty">No requests are awaiting your approval.</p>;
 
   async function decide(id: string, approve: boolean) {
     setBusy(id);
@@ -98,55 +139,63 @@ export function ApprovalQueue({ requests, onDecide }: { requests: TimeOffRequest
   }
 
   return (
-    <ul className="space-y-3">
-      {requests.map((r) => (
-        <li key={r.id} className="rounded-xl border border-slate-200 p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="font-medium text-slate-900">{r.employee.name}</p>
-            <p className="text-sm text-slate-600">
-              {r.hours}h {label(r.leaveType)}
-            </p>
-          </div>
-          <p className="text-sm text-slate-600">{formatRange(r.startDate, r.endDate)}</p>
-          {r.reason && <p className="mt-1 text-sm italic text-slate-500">&ldquo;{r.reason}&rdquo;</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <input
-              aria-label={`Note to ${r.employee.name}`}
-              className="input mt-0 min-w-40 flex-1"
-              placeholder="Optional note"
-              value={notes[r.id] ?? ""}
-              onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
-            />
-            <button className="btn-primary" disabled={busy === r.id} onClick={() => decide(r.id, true)}>
-              Approve
-            </button>
-            <button className="btn-secondary" disabled={busy === r.id} onClick={() => decide(r.id, false)}>
-              Decline
-            </button>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <table className="data">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Dates</th>
+          <th>Plan</th>
+          <th className="num">Hours</th>
+          <th>Comment to employee</th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {requests.map((r) => (
+          <tr key={r.id}>
+            <td className="whitespace-nowrap">
+              <span className="font-bold">{r.employee.name}</span>
+              {r.reason ? <span className="block text-xs text-muted">{r.reason}</span> : null}
+            </td>
+            <td className="whitespace-nowrap">{formatRange(r.startDate, r.endDate)}</td>
+            <td>{PLAN[r.leaveType]}</td>
+            <td className="num">{hrs(r.hours)}</td>
+            <td>
+              <input
+                aria-label={`Comment to ${r.employee.name}`}
+                className="input mt-0 min-w-36"
+                placeholder="Optional"
+                value={notes[r.id] ?? ""}
+                onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+              />
+            </td>
+            <td className="whitespace-nowrap text-right">
+              <button className="btn-primary mr-2" disabled={busy === r.id} onClick={() => decide(r.id, true)}>
+                Approve
+              </button>
+              <button className="btn-secondary" disabled={busy === r.id} onClick={() => decide(r.id, false)}>
+                Decline
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-const timeAgo = (iso: string) => {
-  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
-};
+const stamp = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { month: "2-digit", day: "2-digit", hour: "numeric", minute: "2-digit" });
 
 export function Inbox({ notifications }: { notifications: Notification[] }) {
-  if (!notifications.length) return <p className="empty">No notifications.</p>;
+  if (!notifications.length) return <p className="empty">You have no notifications.</p>;
   return (
-    <ul className="space-y-3">
+    <ul>
       {notifications.map((n) => (
-        <li key={n.id}>
-          <p className="text-sm font-medium text-slate-900">{n.title}</p>
-          <p className="text-sm text-slate-600">{n.body}</p>
-          <p className="text-xs text-slate-400">{timeAgo(n.createdAt)}</p>
+        <li key={n.id} className="border-b border-[#e8ebef] px-4 py-2.5 last:border-b-0">
+          <p className="text-[13px] font-bold text-ink">{n.title}</p>
+          <p className="text-[13px] text-ink">{n.body}</p>
+          <p className="mt-0.5 text-[11px] text-muted">{stamp(n.createdAt)}</p>
         </li>
       ))}
     </ul>
@@ -154,26 +203,26 @@ export function Inbox({ notifications }: { notifications: Notification[] }) {
 }
 
 export function JobsPanel({ jobs }: { jobs: Job[] }) {
-  if (!jobs.length) return <p className="empty">Queue is empty. Submit or approve a request to see jobs flow through.</p>;
+  if (!jobs.length) return <p className="empty">No background jobs yet. Submitting or approving a request queues one.</p>;
   return (
-    <table className="w-full text-left text-xs">
-      <thead className="text-slate-500">
+    <table className="data">
+      <thead>
         <tr>
-          <th className="py-1 pr-2 font-medium">#</th>
-          <th className="py-1 font-medium">Job</th>
-          <th className="py-1 font-medium">Status</th>
-          <th className="py-1 text-right font-medium">Tries</th>
+          <th>ID</th>
+          <th>Job</th>
+          <th>Status</th>
+          <th className="num">Attempts</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody>
         {jobs.map((j) => (
           <tr key={j.id} title={j.lastError ?? undefined}>
-            <td className="py-1.5 pr-2 text-slate-400">{j.id}</td>
-            <td className="py-1.5 font-mono text-slate-700">{j.type}</td>
-            <td className="py-1.5">
-              <StatusPill status={j.status} />
+            <td className="text-muted">{j.id}</td>
+            <td className="font-mono text-xs">{j.type}</td>
+            <td>
+              <Status status={j.status} />
             </td>
-            <td className="py-1.5 text-right text-slate-500">{j.attempts}</td>
+            <td className="num">{j.attempts}</td>
           </tr>
         ))}
       </tbody>
